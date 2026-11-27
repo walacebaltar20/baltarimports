@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Teste do aparelho</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1c2430;--mu:#6b7686;--bd:#dde1e7;--ac:#1f6feb;--ok:#1a8a4a;--no:#c53030;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14181f;--card:#1d232d;--tx:#e8ecf2;--mu:#98a3b3;--bd:#2d3644;--ac:#5b9bff;--ok:#4cc27d;--no:#f07070;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14181f;--card:#1d232d;--tx:#e8ecf2;--mu:#98a3b3;--bd:#2d3644;--ac:#5b9bff;--ok:#4cc27d;--no:#f07070;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 12px}
+nav{display:flex;gap:8px;margin-bottom:14px}
+nav button{flex:1}
+button,input,select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}
+button.on,button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.mu{color:var(--mu);font-size:13px}
+.ok{color:var(--ok);font-weight:600}.no{color:var(--no);font-weight:600}
+.tot{font-size:22px;font-weight:700}
+#st{font-size:12px;color:var(--mu);margin-bottom:8px}
+.chk{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chk button{font-size:13px;padding:4px 8px}
+.c-ok{background:var(--ok)!important;border-color:var(--ok)!important;color:#fff!important}.c-no{background:var(--no)!important;border-color:var(--no)!important;color:#fff!important}
+.ov{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}
+#qr{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}#qr>div{background:#fff;color:#000;padding:16px;border-radius:12px;text-align:center}
+.big{display:block;width:100%;margin:6px 0;padding:14px;text-align:left}
+</style>
+</head><body><main><h1>📱 Teste do aparelho</h1><div id="st">Escaneie o QR code da ordem de serviço.</div></main>
+<script>
+const $=s=>document.querySelector(s);
+let db=null;
+const LINK="https://claude.ai/artifact/FRh9noFpQCNBqS5i8LA1Dt";
+const TK=location.hash.startsWith("#t-")?location.hash.slice(3):"";
+const CHK=[["tela","Tela",1],["toque","Touch",1],["multi","Multitoque",1],["audio","Alto-falante",1],["vib","Vibração",1],["mic","Microfone",1],["cam","Câmeras",1],["lanterna","Lanterna",1],["sens","Sensores",1],["rot","Rotação",1],["gps","GPS",1],["carga","Carregamento",1],["wifi","Wi-Fi",1],["bt","Bluetooth",1],["nfc","NFC",1],["bio","Biometria",1],["botoes","Botões"],["sinal","Chip/Sinal"]];
+const AUTO=CHK.filter(c=>c[2]).map(c=>c[0]);
+const ico=s=>s==="ok"?"✔":s==="falha"?"✖":"○";
+const nome=k=>CHK.find(c=>c[0]===k)[1];
+
+/* ---- modo teste (aparelho que escaneou o QR) ---- */
+let OSID=null,OSNAME="",built=false;
+const RES={};
+const R=(k,v)=>{RES[k]=v;if(db&&OSID)db.doc("os/"+OSID).update({["c_"+k]:v}).catch(()=>{});atual()};
+const codigo=()=>AUTO.map(k=>RES[k]==="ok"?"o":RES[k]==="falha"?"f":RES[k]==="n/a"?"n":"p").join("");
+const ask=(msg,...x)=>new Promise(r=>{const m=h("div",{class:"ov"},h("div",{},msg),...x,h("div",{class:"row"},
+  h("button",{class:"pri",onclick:()=>{m.remove();r(true)}},"✔ Sim"),h("button",{onclick:()=>{m.remove();r(false)}},"✖ Não")));document.body.append(m)});
+const AC=()=>new (window.AudioContext||window.webkitAudioContext)();
+const TESTES={
+ tela:async()=>{for(const c of ["#ff0000","#00ff00","#0000ff","#ffffff","#000000"])await new Promise(r=>{const m=h("div",{class:"ov",style:"background:"+c,onclick:()=>{m.remove();r()}},h("span",{style:"mix-blend-mode:difference;color:#fff"},"Toque para a próxima cor"));document.body.append(m)});
+  return ask("A tela estava perfeita (sem manchas, linhas ou pixels mortos)?")},
+ toque:()=>new Promise(r=>{let f=0;const g=h("div",{style:"display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;flex:1"});
+  for(let i=0;i<12;i++){const c=h("div",{style:"background:var(--card);border:1px solid var(--bd);border-radius:8px;min-height:60px",onpointerdown:()=>{if(c.dataset.d)return;c.dataset.d=1;c.style.background="var(--ok)";if(++f===12){m.remove();r(true)}}});g.append(c)}
+  const m=h("div",{class:"ov",style:"justify-content:flex-start"},h("div",{},"Toque em todos os quadrados"),g,h("button",{onclick:()=>{m.remove();r(false)}},"Há área sem resposta"));document.body.append(m)}),
+ audio:async()=>{const a=AC(),o=a.createOscillator();o.frequency.value=440;o.connect(a.destination);o.start();setTimeout(()=>o.stop(),1500);return ask("Você ouviu o bipe no alto-falante?")},
+ vib:async()=>{if(!navigator.vibrate)return"n/a";navigator.vibrate([300,150,300]);return ask("O aparelho vibrou?")},
+ mic:async()=>{let s;try{s=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return"n/a"}
+  const a=AC(),n=a.createAnalyser();a.createMediaStreamSource(s).connect(n);const d=new Uint8Array(n.fftSize);
+  const m=h("div",{class:"ov"},h("div",{},"Fale ou assopre no microfone…"));document.body.append(m);
+  const ok=await new Promise(r=>{const t0=Date.now();(function l(){n.getByteTimeDomainData(d);if(Math.max(...d.map(x=>Math.abs(x-128)))>20)return r(true);if(Date.now()-t0>8000)return r(false);requestAnimationFrame(l)})()});
+  s.getTracks().forEach(x=>x.stop());m.remove();a.close();return ok},
+ cam:async()=>{let res=true,any=false;for(const f of ["environment","user"]){let s;try{s=await navigator.mediaDevices.getUserMedia({video:{facingMode:f}})}catch(e){continue}
+  any=true;const v=h("video",{autoplay:true,playsInline:true,muted:true,style:"width:100%;max-height:60vh;border-radius:8px"});v.srcObject=s;
+  const ok=await ask("Câmera "+(f==="user"?"frontal":"traseira")+": a imagem está nítida?",v);s.getTracks().forEach(x=>x.stop());if(!ok)res=false}return any?res:"n/a"},
+ sens:async()=>{if(typeof DeviceMotionEvent==="undefined")return"n/a";
+  if(DeviceMotionEvent.requestPermission){try{if(await DeviceMotionEvent.requestPermission()!=="granted")return"n/a"}catch(e){return"n/a"}}
+  const m=h("div",{class:"ov"},h("div",{},"Movimente o aparelho…"));document.body.append(m);
+  const ok=await new Promise(r=>{const f=e=>{const a=e.accelerationIncludingGravity;if(a&&Math.abs(a.x||0)+Math.abs(a.y||0)+Math.abs(a.z||0)>0){removeEventListener("devicemotion",f);clearTimeout(t);r(true)}};
+   addEventListener("devicemotion",f);const t=setTimeout(()=>{removeEventListener("devicemotion",f);r(false)},5000)});m.remove();return ok},
+ gps:()=>new Promise(r=>navigator.geolocation?navigator.geolocation.getCurrentPosition(()=>r(true),()=>r("n/a"),{timeout:10000}):r("n/a")),
+ multi:()=>new Promise(r=>{const m=h("div",{class:"ov",style:"touch-action:none",ontouchstart:e=>{if(e.touches.length>=2){clearTimeout(t);m.remove();r(true)}}},h("div",{},"Toque com 2 ou mais dedos ao mesmo tempo"));document.body.append(m);const t=setTimeout(()=>{m.remove();r(false)},10000)}),
+ lanterna:async()=>{let s;try{s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}})}catch(e){return"n/a"}
+  const tr=s.getVideoTracks()[0],stop=()=>s.getTracks().forEach(x=>x.stop());
+  if(!(tr.getCapabilities&&tr.getCapabilities().torch)){stop();return"n/a"}
+  try{await tr.applyConstraints({advanced:[{torch:true}]})}catch(e){stop();return"n/a"}
+  const ok=await ask("A lanterna acendeu?");stop();return ok},
+ rot:()=>new Promise(r=>{if(!screen.orientation)return r("n/a");const m=h("div",{class:"ov"},h("div",{},"Gire o aparelho (rotação automática ligada)"));document.body.append(m);
+  const f=()=>{clearTimeout(t);screen.orientation.removeEventListener("change",f);m.remove();r(true)};screen.orientation.addEventListener("change",f);
+  const t=setTimeout(()=>{screen.orientation.removeEventListener("change",f);m.remove();r(false)},10000)}),
+ carga:async()=>{if(!navigator.getBattery)return"n/a";const b=await navigator.getBattery();
+  const m=h("div",{class:"ov"},h("div",{},"Bateria: "+Math.round(b.level*100)+"%. Conecte ou desconecte o carregador agora…"));document.body.append(m);
+  const ok=await new Promise(r=>{const c=b.charging,f=()=>{if(b.charging!==c){clearTimeout(t);b.removeEventListener("chargingchange",f);r(true)}};b.addEventListener("chargingchange",f);const t=setTimeout(()=>{b.removeEventListener("chargingchange",f);r(false)},20000)});m.remove();return ok},
+ wifi:async()=>{if(navigator.onLine===undefined)return"n/a";if(!navigator.onLine)return false;const c=navigator.connection;return ask("Conexão detectada ("+((c&&(c.type||c.effectiveType))||"online")+"). O Wi-Fi está ligado e conectado?")},
+ bt:async()=>{if(!navigator.bluetooth||!navigator.bluetooth.getAvailability)return"n/a";try{return await navigator.bluetooth.getAvailability()}catch(e){return"n/a"}},
+ nfc:async()=>{if(!("NDEFReader" in window))return"n/a";try{await new NDEFReader().scan();return true}catch(e){return"n/a"}},
+ bio:async()=>{try{if(!window.PublicKeyCredential||!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()))return"n/a";
+  await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:"Teste"},user:{id:crypto.getRandomValues(new Uint8Array(8)),name:"teste",displayName:"Teste"},pubKeyCredParams:[{type:"public-key",alg:-7}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required"},timeout:60000}});return true}catch(e){return"n/a"}}
+};
+async function permitir(){
+  const out=[];
+  try{const s=await navigator.mediaDevices.getUserMedia({video:true,audio:true});s.getTracks().forEach(x=>x.stop());out.push("câmera/mic ✔")}catch(e){out.push("câmera/mic ✖")}
+  await new Promise(r=>navigator.geolocation?navigator.geolocation.getCurrentPosition(()=>{out.push("localização ✔");r()},()=>{out.push("localização ✖");r()},{timeout:8000}):r());
+  try{if(typeof DeviceMotionEvent!=="undefined"&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}
+  try{if(window.Notification)out.push("notificações "+(await Notification.requestPermission()==="granted"?"✔":"✖"))}catch(e){}
+  $("#tm").textContent="Permissões: "+out.join(" · ");
+}
+async function run(k){
+  const b=$("#b-"+k);b.disabled=true;let r;try{r=await TESTES[k]()}catch(e){r="n/a"}b.disabled=false;
+  if(r==="n/a"){RES[k]="n/a";atual();$("#tm").textContent="“"+nome(k)+"” indisponível neste navegador: confira manualmente.";return}
+  $("#tm").textContent="";R(k,r?"ok":"falha");
+}
+function atual(){
+  const t=$("#tst")||$("main").appendChild(h("div",{id:"tst"}));
+  if(!built){built=true;$("#st").textContent="";t.replaceChildren(h("h2",{},"Teste do aparelho"),h("div",{class:"mu"},"Faça os testes abaixo. No final, mostre o QR do resultado ao técnico."),h("div",{id:"tm",class:"no"}),h("button",{class:"big pri",onclick:permitir},"🔓 Permitir acessos (câmera, mic, GPS, sensores)"),
+    ...AUTO.map(k=>h("button",{id:"b-"+k,class:"big",onclick:()=>run(k)})),
+    h("button",{class:"big pri",onclick:async()=>{await permitir();for(const k of AUTO)await run(k)}},"▶ Rodar todos em sequência"),
+    h("div",{id:"rq",style:"text-align:center;margin-top:12px"}))}
+  $("#st").textContent=OSID?"🟢 Gravando na OS: "+OSNAME:"Sem login: no final, mostre o QR do resultado ao técnico.";
+  AUTO.forEach(k=>{const b=$("#b-"+k);if(b)b.textContent=ico(RES[k])+" "+nome(k)+(RES[k]==="n/a"?" (indisponível)":"")});
+  const q=qrcode(0,"M");q.addData(LINK+"#r-"+TK+"-"+codigo());q.make();
+  $("#rq").replaceChildren(h("b",{},"QR do resultado"),h("img",{src:q.createDataURL(5,2),style:"width:220px;height:220px;display:block;margin:8px auto;background:#fff"}),h("div",{class:"mu"},"O técnico escaneia este QR para gravar o resultado na OS."));
+}
+
+function h(tag,p,...kids){const e=document.createElement(tag);
+  for(const k in (p||{})){if(k.startsWith("on"))e.addEventListener(k.slice(2),p[k]);else if(k==="class")e.className=p[k];else e[k]=p[k];}
+  kids.flat().forEach(c=>e.append(c instanceof Node?c:document.createTextNode(c)));return e;}
+if(TK)atual();
+</script></body></html>
