@@ -31,7 +31,7 @@ button.on,button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
 #qr{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}#qr>div{background:#fff;color:#000;padding:16px;border-radius:12px;text-align:center}
 .big{display:block;width:100%;margin:6px 0;padding:14px;text-align:left}
 </style>
-</head><body><main><h1>📱 Teste do aparelho</h1><div id="st">Escaneie o QR code da ordem de serviço.</div></main>
+</head><body><main><h1>📱 Teste do aparelho</h1><div id="st">Escaneie o QR code da ordem de serviço ou digite o código da OS.</div></main>
 <script>
 const $=s=>document.querySelector(s);
 let db=null;
@@ -111,12 +111,15 @@ function atual(){
     h("div",{id:"rq",style:"text-align:center;margin-top:12px"}))}
   $("#st").textContent=OSID?"🟢 Gravando na OS: "+OSNAME:"Sem login: no final, mostre o QR do resultado ao técnico.";
   AUTO.forEach(k=>{const b=$("#b-"+k);if(b)b.textContent=ico(RES[k])+" "+nome(k)+(RES[k]==="n/a"?" (indisponível)":"")});
-  const q=qrcode(0,"M");q.addData(LINK+"#r-"+TK+"-"+codigo());q.make();
-  $("#rq").replaceChildren(h("b",{},"QR do resultado"),h("img",{src:q.createDataURL(5,2),style:"width:220px;height:220px;display:block;margin:8px auto;background:#fff"}),h("div",{class:"mu"},"O técnico escaneia este QR para gravar o resultado na OS."));
+  const url=LINK+"#r-"+TK+"-"+codigo();let img;
+  try{const q=qrcode(0,"M");q.addData(url);q.make();img=h("img",{src:q.createDataURL(5,2),style:"width:220px;height:220px;display:block;margin:8px auto;background:#fff"})}
+  catch(e){img=h("div",{class:"mu",style:"word-break:break-all;margin:8px 0"},"Não foi possível desenhar o QR. Link do resultado: "+url)}
+  $("#rq").replaceChildren(h("b",{},"QR do resultado"),img,h("div",{class:"mu"},"O técnico escaneia este QR para gravar o resultado na OS."));
 }
 
 function h(tag,p,...kids){const e=document.createElement(tag);
   for(const k in (p||{})){if(k.startsWith("on"))e.addEventListener(k.slice(2),p[k]);else if(k==="class")e.className=p[k];else e[k]=p[k];}
   kids.flat().forEach(c=>e.append(c instanceof Node?c:document.createTextNode(c)));return e;}
-if(TK)atual();
+if(TK)atual();else{const i=h("input",{placeholder:"Código da OS (ex.: k3x9ab)",style:"width:100%;margin:8px 0"});
+$("main").append(i,h("button",{class:"big pri",onclick:()=>{const c=i.value.trim().toLowerCase().replace(/[^a-z0-9]/g,"");if(c){location.hash="#t-"+c;location.reload()}}},"Começar o teste"))}
 </script></body></html>
